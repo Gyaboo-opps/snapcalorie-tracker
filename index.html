@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>SnapCalorie — Gemini Photo Tracker</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --danger: #ef4444;
+      --border: #e5e7eb;
+      --accent-bg: #ecfdf5;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 96px;
+    }
+    header {
+      background: var(--card);
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+    .icon-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+    }
+    .date-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .date-nav button {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .date-label {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .summary-numbers {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .cal-big {
+      font-size: 1.75rem;
+      font-weight: 800;
+    }
+    .cal-goal {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 10px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+    .progress-fill.over { background: var(--danger); }
+    .macros-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+      background: var(--bg);
+      padding: 10px;
+      border-radius: 10px;
+    }
+    .macro-val { font-weight: 700; font-size: 0.95rem; }
+    .macro-lbl { font-size: 0.75rem; color: var(--muted); }
+
+    /* Camera / Upload Controls */
+    .capture-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .meal-slot-row {
+      display: flex;
+      gap: 8px;
+    }
+    .slot-btn {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .slot-btn.active {
+      background: var(--accent-bg);
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+    .note-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .snap-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 1rem;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      width: 100%;
+    }
+    .snap-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    #cameraInput { display: none; }
+
+    /* Status & Preview */
+    .status-box {
+      display: none;
+      padding: 12px;
+      border-radius: 10px;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 0.88rem;
+      font-weight: 500;
+    }
+    .status-box.error {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    /* Meal Cards */
+    .meal-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .meal-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .meal-top {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .meal-thumb {
+      width: 64px;
+      height: 64px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: var(--bg);
+      flex-shrink: 0;
+    }
+    .meal-meta { flex: 1; min-width: 0; }
+    .meal-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: var(--accent-bg);
+      color: var(--primary-dark);
+      padding: 2px 7px;
+      border-radius: 6px;
+      margin-bottom: 4px;
+    }
+    .meal-title {
+      font-weight: 700;
+      font-size: 0.98rem;
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meal-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .meal-cals {
+      font-weight: 800;
+      font-size: 1.1rem;
+      text-align: right;
+    }
+    .breakdown {
+      font-size: 0.82rem;
+      color: var(--text);
+      background: var(--bg);
+      padding: 8px 10px;
+      border-radius: 8px;
+      line-height: 1.45;
+    }
+    .assumption-note {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+    .meal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .mini-btn {
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+    }
+    .mini-btn.del { color: var(--danger); border-color: #fecaca; }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      width: 100%;
+      max-width: 440px;
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal h2 { margin: 0; font-size: 1.1rem; }
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: var(--muted);
+    }
+    .field input, .field select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+    }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 28px 12px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>SnapCalorie</h1>
+  <button class="icon-btn" id="openSettingsBtn">Settings</button>
+</header>
+
+<div class="container">
+  <!-- Daily Summary Card -->
+  <div class="card">
+    <div class="date-nav">
+      <button id="prevDayBtn">&larr;</button>
+      <span class="date-label" id="currentDateLabel">Today</span>
+      <button id="nextDayBtn">&rarr;</button>
+    </div>
+
+    <div class="summary-numbers">
+      <div>
+        <span class="cal-big" id="totalCals">0</span>
+        <span class="cal-goal">/ <span id="goalCalsDisplay">1800</span> kcal</span>
+      </div>
+      <div class="cal-goal" id="remainingDisplay">1800 left</div>
+    </div>
+
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <div class="macros-row">
+      <div>
+        <div class="macro-val" id="totalProtein">0g</div>
+        <div class="macro-lbl">Protein</div>
+      </div>
+      <div>
+        <div class="macro-val" id="totalCarbs">0g</div>
+        <div class="macro-lbl">Carbs</div>
+      </div>
+      <div>
+        <div class="macro-val" id="totalFat">0g</div>
+        <div class="macro-lbl">Fat</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Capture Card -->
+  <div class="card capture-box">
+    <div class="meal-slot-row" id="slotSelector">
+      <button type="button" class="slot-btn active" data-slot="Lunch">Lunch</button>
+      <button type="button" class="slot-btn" data-slot="Dinner">Dinner</button>
+      <button type="button" class="slot-btn" data-slot="Other">Other</button>
+    </div>
+
+    <input
+      type="text"
+      id="contextNote"
+      class="note-input"
+      placeholder="Optional hint (e.g., 'less rice, extra chicken breast')"
+    />
+
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" />
+    <button class="snap-btn" id="snapBtn">Snap or Upload Meal Photo</button>
+
+    <div class="status-box" id="statusBox"></div>
+  </div>
+
+  <!-- Logged Meals -->
+  <div class="meal-list" id="mealList"></div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <h2>Tracker Settings</h2>
+    <div class="field">
+      <label for="apiKeyInput">Gemini API Key (stored locally in browser)</label>
+      <input type="password" id="apiKeyInput" placeholder="AIza..." />
+    </div>
+    <div class="field">
+      <label for="modelSelect">Gemini Model</label>
+      <select id="modelSelect">
+        <option value="gemini-4-hydrogen">gemini-4-hydrogen (Fast &amp; Accurate)</option>
+        <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Lowest Cost)</option>
+        <option value="gemini-4-neon">gemini-4-neon (Higher Reasoning)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="dailyGoalInput">Daily Calorie Target (kcal)</label>
+      <input type="number" id="dailyGoalInput" min="800" max="6000" step="50" />
+    </div>
+    <div class="modal-footer">
+      <button class="icon-btn" id="closeSettingsBtn">Cancel</button>
+      <button class="snap-btn" style="width:auto; padding:8px 16px;" id="saveSettingsBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEYS = {
+    SETTINGS: 'snapcalorie_settings_v1',
+    LOGS: 'snapcalorie_logs_v1'
+  };
+
+  let settings = {
+    apiKey: '',
+    model: 'gemini-4-hydrogen',
+    dailyGoal: 1800
+  };
+
+  let logs = {}; // { "YYYY-MM-DD": [ { id, slot, title, calories, protein, carbs, fat, items, assumptions, thumb } ] }
+  let selectedDate = getLocalDateStr(new Date());
+  let selectedSlot = 'Lunch';
+
+  // DOM Elements
+  const el = {
+    currentDateLabel: document.getElementById('currentDateLabel'),
+    totalCals: document.getElementById('totalCals'),
+    goalCalsDisplay: document.getElementById('goalCalsDisplay'),
+    remainingDisplay: document.getElementById('remainingDisplay'),
+    progressFill: document.getElementById('progressFill'),
+    totalProtein: document.getElementById('totalProtein'),
+    totalCarbs: document.getElementById('totalCarbs'),
+    totalFat: document.getElementById('totalFat'),
+    mealList: document.getElementById('mealList'),
+    cameraInput: document.getElementById('cameraInput'),
+    snapBtn: document.getElementById('snapBtn'),
+    contextNote: document.getElementById('contextNote'),
+    statusBox: document.getElementById('statusBox'),
+    settingsModal: document.getElementById('settingsModal'),
+    apiKeyInput: document.getElementById('apiKeyInput'),
+    modelSelect: document.getElementById('modelSelect'),
+    dailyGoalInput: document.getElementById('dailyGoalInput')
+  };
+
+  function getLocalDateStr(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function loadState() {
+    try {
+      const savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS));
+      if (savedSettings) settings = { ...settings, ...savedSettings };
+      const savedLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGS));
+      if (savedLogs) logs = savedLogs;
+    } catch (e) {
+      console.error('Failed to read localStorage:', e);
+    }
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+    localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs));
+  }
+
+  function showStatus(msg, isError = false) {
+    el.statusBox.textContent = msg;
+    el.statusBox.className = isError ? 'status-box error' : 'status-box';
+    el.statusBox.style.display = msg ? 'block' : 'none';
+  }
+
+  function render() {
+    const todayStr = getLocalDateStr(new Date());
+    el.currentDateLabel.textContent = selectedDate === todayStr ? `Today (${selectedDate})` : selectedDate;
+    el.goalCalsDisplay.textContent = settings.dailyGoal;
+
+    const dayMeals = logs[selectedDate] || [];
+    let cals = 0, protein = 0, carbs = 0, fat = 0;
+
+    dayMeals.forEach(m => {
+      cals += Number(m.calories) || 0;
+      protein += Number(m.protein) || 0;
+      carbs += Number(m.carbs) || 0;
+      fat += Number(m.fat) || 0;
+    });
+
+    el.totalCals.textContent = Math.round(cals);
+    el.totalProtein.textContent = `${Math.round(protein)}g`;
+    el.totalCarbs.textContent = `${Math.round(carbs)}g`;
+    el.totalFat.textContent = `${Math.round(fat)}g`;
+
+    const diff = settings.dailyGoal - Math.round(cals);
+    el.remainingDisplay.textContent = diff >= 0 ? `${diff} kcal left` : `${Math.abs(diff)} kcal over`;
+
+    const pct = Math.min(100, Math.round((cals / settings.dailyGoal) * 100));
+    el.progressFill.style.width = `${pct}%`;
+    el.progressFill.classList.toggle('over', cals > settings.dailyGoal);
+
+    if (dayMeals.length === 0) {
+      el.mealList.innerHTML = `<div class="empty-state">No meals logged for this day yet. Tap the button above to snap a photo.</div>`;
+      return;
+    }
+
+    el.mealList.innerHTML = dayMeals.map(meal => {
+      const itemsHtml = (meal.items || [])
+        .map(it => `• ${escapeHtml(it.name)} (${escapeHtml(it.estimated_portion)}): <b>${Math.round(it.calories)} kcal</b>`)
+        .join('<br>');
+
+      return `
+        <div class="meal-item">
+          <div class="meal-top">
+            ${meal.thumb ? `<img class="meal-thumb" src="${meal.thumb}" alt="Meal photo" />` : ''}
+            <div class="meal-meta">
+              <span class="meal-badge">${escapeHtml(meal.slot)}</span>
+              <h3 class="meal-title">${escapeHtml(meal.title)}</h3>
+              <div class="meal-sub">P: ${Math.round(meal.protein)}g · C: ${Math.round(meal.carbs)}g · F: ${Math.round(meal.fat)}g</div>
+            </div>
+            <div class="meal-cals">${Math.round(meal.calories)}<br><span style="font-size:0.72rem;font-weight:500;color:#6b7280;">kcal</span></div>
+          </div>
+          ${itemsHtml ? `<div class="breakdown">${itemsHtml}</div>` : ''}
+          ${meal.assumptions ? `<div class="assumption-note">Note: ${escapeHtml(meal.assumptions)}</div>` : ''}
+          <div class="meal-actions">
+            <button class="mini-btn" onclick="editMealCalories('${meal.id}')">Edit kcal</button>
+            <button class="mini-btn del" onclick="deleteMeal('${meal.id}')">Delete</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Resize image client-side so API payload stays fast (~100-200 KB) and thumbnail fits localStorage
+  function processImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read image file.'));
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image format.'));
+        img.onload = () => {
+          // Full analysis image (max 1024px)
+          const maxDim = 1024;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+            else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const apiDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+
+          // Small thumbnail (160px) for localStorage persistence
+          const thumbDim = 160;
+          let tw = img.width, th = img.height;
+          if (tw > th) { th = Math.round(th * (thumbDim / tw)); tw = thumbDim; }
+          else { tw = Math.round(tw * (thumbDim / th)); th = thumbDim; }
+          const tCanvas = document.createElement('canvas');
+          tCanvas.width = tw;
+          tCanvas.height = th;
+          tCanvas.getContext('2d').drawImage(img, 0, 0, tw, th);
+          const thumbDataUrl = tCanvas.toDataURL('image/jpeg', 0.65);
+
+          resolve({
+            base64: apiDataUrl.split(',')[1],
+            mimeType: 'image/jpeg',
+            thumb: thumbDataUrl
+          });
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function analyzeMealWithGemini(base64Image, mimeType, userNote) {
+    const promptText = `Analyze this food photo and estimate its calories and macronutrients accurately.
+${userNote ? `User context/hint: "${userNote}".` : ''}
+Account for typical cooking oils, sauces, gravies, and realistic restaurant/hawker or home portion sizes.
+Return ONLY valid JSON matching this schema:
+{
+  "meal_title": "Short descriptive name of the meal",
+  "total_calories": 0,
+  "protein_g": 0,
+  "carbs_g": 0,
+  "fat_g": 0,
+  "items": [
+    {
+      "name": "Component name",
+      "estimated_portion": "e.g., 1 bowl (~200g)",
+      "calories": 0
+    }
+  ],
+  "assumptions_and_hidden_items": "Brief note on hidden oils, sauces, or portion assumptions"
+}`;
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`;
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': settings.apiKey.trim()
+      },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: promptText },
+            { inline_data: { mime_type: mimeType, data: base64Image } }
+          ]
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.2
+        }
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error?.message || `API Error (${response.status})`);
+    }
+
+    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) throw new Error('No response returned from Gemini.');
+
+    return JSON.parse(rawText);
+  }
+
+  // Global handlers for inline buttons
+  window.deleteMeal = function(id) {
+    if (!logs[selectedDate]) return;
+    logs[selectedDate] = logs[selectedDate].filter(m => m.id !== id);
+    saveState();
+    render();
+  };
+
+  window.editMealCalories = function(id) {
+    const dayMeals = logs[selectedDate] || [];
+    const meal = dayMeals.find(m => m.id === id);
+    if (!meal) return;
+    const updated = prompt(`Update total calories for "${meal.title}":`, Math.round(meal.calories));
+    if (updated !== null && !isNaN(Number(updated)) && Number(updated) >= 0) {
+      const ratio = meal.calories > 0 ? Number(updated) / meal.calories : 1;
+      meal.calories = Math.round(Number(updated));
+      meal.protein = Math.round(meal.protein * ratio);
+      meal.carbs = Math.round(meal.carbs * ratio);
+      meal.fat = Math.round(meal.fat * ratio);
+      saveState();
+      render();
+    }
+  };
+
+  // Event Listeners
+  document.getElementById('slotSelector').addEventListener('click', (e) => {
+    const btn = e.target.closest('.slot-btn');
+    if (!btn) return;
+    document.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedSlot = btn.dataset.slot;
+  });
+
+  el.snapBtn.addEventListener('click', () => {
+    if (!settings.apiKey) {
+      showStatus('Please enter your Gemini API key in Settings first.', true);
+      el.settingsModal.classList.add('open');
+      return;
+    }
+    el.cameraInput.value = '';
+    el.cameraInput.click();
+  });
+
+  el.cameraInput.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    el.snapBtn.disabled = true;
+    showStatus('Compressing photo and analyzing with Gemini...');
+
+    try {
+      const { base64, mimeType, thumb } = await processImageFile(file);
+      const note = el.contextNote.value.trim();
+      const result = await analyzeMealWithGemini(base64, mimeType, note);
+
+      if (!logs[selectedDate]) logs[selectedDate] = [];
+      logs[selectedDate].unshift({
+        id: Date.now().toString(),
+        slot: selectedSlot,
+        title: result.meal_title || 'Logged Meal',
+        calories: Number(result.total_calories) || 0,
+        protein: Number(result.protein_g) || 0,
+        carbs: Number(result.carbs_g) || 0,
+        fat: Number(result.fat_g) || 0,
+        items: Array.isArray(result.items) ? result.items : [],
+        assumptions: result.assumptions_and_hidden_items || '',
+        thumb
+      });
+
+      saveState();
+      el.contextNote.value = '';
+      showStatus('');
+      render();
+    } catch (err) {
+      console.error(err);
+      showStatus(`Error: ${err.message}`, true);
+    } finally {
+      el.snapBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('prevDayBtn').addEventListener('click', () => {
+    const d = new Date(selectedDate + 'T00:00:00');
+    d.setDate(d.getDate() - 1);
+    selectedDate = getLocalDateStr(d);
+    render();
+  });
+
+  document.getElementById('nextDayBtn').addEventListener('click', () => {
+    const d = new Date(selectedDate + 'T00:00:00');
+    d.setDate(d.getDate() + 1);
+    selectedDate = getLocalDateStr(d);
+    render();
+  });
+
+  document.getElementById('openSettingsBtn').addEventListener('click', () => {
+    el.apiKeyInput.value = settings.apiKey;
+    el.modelSelect.value = settings.model;
+    el.dailyGoalInput.value = settings.dailyGoal;
+    el.settingsModal.classList.add('open');
+  });
+
+  document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+    el.settingsModal.classList.remove('open');
+  });
+
+  document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+    settings.apiKey = el.apiKeyInput.value.trim();
+    settings.model = el.modelSelect.value;
+    settings.dailyGoal = Math.max(500, Number(el.dailyGoalInput.value) || 1800);
+    saveState();
+    el.settingsModal.classList.remove('open');
+    showStatus('');
+    render();
+  });
+
+  // Init
+  loadState();
+  render();
+</script>
+</body>
+</html>
